@@ -20,6 +20,7 @@ from registro import cargar_autorizadas, registrar
 from reglas_venezuela import tipo
 
 ICONO_TIPO = {"Carro": "🚗", "Moto": "🏍️"}
+FILAS_TABLA = 200  # filas del registro que se muestran con foto
 
 st.set_page_config(page_title="Control vehicular", page_icon="🚗", layout="wide")
 
@@ -72,9 +73,16 @@ tab_vivo, tab_leer, tab_registro, tab_autorizadas = st.tabs(
     ["En vivo", "Leer placas", "Registro de accesos", "Placas autorizadas"])
 
 
+@st.cache_data(max_entries=1, show_spinner=False)
+def _leer_csv(ruta, modificado, tamano):
+    return pd.read_csv(ruta)
+
+
 def leer_accesos():
+    """Lee el registro solo cuando el archivo cambió (las pestañas lo consultan cada pocos segundos)."""
     if os.path.exists(registro.ARCH_ACCESOS):
-        return pd.read_csv(registro.ARCH_ACCESOS)
+        info = os.stat(registro.ARCH_ACCESOS)
+        return _leer_csv(registro.ARCH_ACCESOS, info.st_mtime, info.st_size)
     return None
 
 
@@ -250,14 +258,18 @@ def tabla_registro(buscar, filtro_tipo):
     if filtro_tipo != "Todos":
         vista_df = vista_df[vista_df["tipo"] == filtro_tipo.rstrip("s")]
     vista_df = vista_df.iloc[::-1]
-    tabla = vista_df.copy()
+    # Solo los más recientes: armar miniaturas de todo el historial cada 5 s congela la página
+    tabla = vista_df.head(FILAS_TABLA).copy()
     tabla.insert(0, "evidencia", tabla["captura"].map(miniatura))
     st.dataframe(tabla.drop(columns=["captura"]), hide_index=True, width="stretch", row_height=70,
                  column_config={"evidencia": st.column_config.ImageColumn("Evidencia", width="small")})
+    if len(vista_df) > FILAS_TABLA:
+        st.caption(f"Se muestran los {FILAS_TABLA} accesos más recientes de {len(vista_df)}. "
+                   "Busca una placa o descarga el CSV para ver el resto.")
     st.download_button("Descargar registro (CSV)", df.to_csv(index=False).encode(), "accesos.csv", "text/csv")
 
     # Foto completa de un acceso, para ver la placa en grande o guardarla como evidencia
-    opciones = {f"{f.fecha_hora} · {f.placa} · {f.tipo}": f for f in vista_df.head(200).itertuples()}
+    opciones = {f"{f.fecha_hora} · {f.placa} · {f.tipo}": f for f in vista_df.head(FILAS_TABLA).itertuples()}
     if opciones:
         st.subheader("Evidencia fotográfica")
         elegido = st.selectbox("Acceso", list(opciones), key="evidencia_elegida")
