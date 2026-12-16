@@ -8,6 +8,9 @@
 4. Instalar:  bash despliegue/instalar.sh
 5. Abrir la dirección que muestra al final y entrar con el usuario y la contraseña.
 
+Instalar la cámara en otra sede o red (Tailscale, SADP, ajustes de la cámara):
+ver `despliegue/GUIA_CAMARA.md`.
+
 Cambiar la cámara después: editar CAMARA_URL en el archivo .env y correr
     docker compose up -d camara
 Ver lo que lee la cámara:  docker compose logs -f camara
